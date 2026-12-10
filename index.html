@@ -541,7 +541,6 @@
     </div>
     <nav class="nav-links" id="topNav">
       <a href="#lectureIndex">Index (L01–L42)</a>
-      <a href="#m1" onclick="selectModule('all')">All</a>
       <a href="#m1" onclick="selectModule('m1')">M1</a>
       <a href="#m2" onclick="selectModule('m2')">M2</a>
       <a href="#m3" onclick="selectModule('m3')">M3</a>
@@ -564,10 +563,9 @@
     <section class="master-hero">
       <div class="hero-eyebrow">Complete 42-Lecture Master Guide &bull; 6 Integrated Modules &bull; 24 Embedded Illustrated Plates &bull; Zero Tables</div>
       <h1>Medical Biology Complete Master Infographic (L01–L42)</h1>
-      <p>Every lecture from Cell Biology, Microscopy, Molecular Genetics, Histology, Organ Systems, Microbiology, Antimicrobials, One Health, and Innate &amp; Adaptive Immunity unified into one offline clean blue bullet-point study hub. Switch modules below or search across all 42 lectures instantly.</p>
+      <p>Every lecture from Cell Biology, Microscopy, Molecular Genetics, Histology, Organ Systems, Microbiology, Antimicrobials, One Health, and Innate &amp; Adaptive Immunity unified into one offline clean blue bullet-point study hub. Choose one of the 6 modules below first or search across lectures instantly.</p>
       <div class="mod-tabs" id="modTabs">
-        <button class="mod-tab active" data-target="all" type="button">All 6 Modules (L01–L42)</button>
-        <button class="mod-tab" data-target="m1" type="button">M1 &bull; Cell &amp; Micro (L01,03,05,06,11)</button>
+        <button class="mod-tab active" data-target="m1" type="button">M1 &bull; Cell &amp; Micro (L01,03,05,06,11)</button>
         <button class="mod-tab" data-target="m2" type="button">M2 &bull; Genetics &amp; Biotech (L07–09,29–32)</button>
         <button class="mod-tab" data-target="m3" type="button">M3 &bull; Histology &amp; Skin (L12–L20)</button>
         <button class="mod-tab" data-target="m4" type="button">M4 &bull; Organ Systems (L10,L21–L28)</button>
@@ -3266,14 +3264,19 @@
 
     const wraps = Array.from(document.querySelectorAll('.module-wrap'));
     const tabs = Array.from(document.querySelectorAll('.mod-tab'));
+    let activeModule = 'm1';
+
     function selectModule(target) {
+      const valid = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+      activeModule = valid.includes(target) ? target : 'm1';
       wraps.forEach(w => {
-        if (target === 'all' || w.dataset.module === target) w.classList.remove('hidden');
+        if (w.dataset.module === activeModule) w.classList.remove('hidden');
         else w.classList.add('hidden');
       });
-      tabs.forEach(t => t.classList.toggle('active', t.dataset.target === target));
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.target === activeModule));
     }
     tabs.forEach(t => t.addEventListener('click', () => selectModule(t.dataset.target)));
+    selectModule(activeModule);
 
     const searchInput = document.getElementById('searchInput');
     const searchStatus = document.getElementById('searchStatus');
@@ -3285,22 +3288,32 @@
         searchStatus.textContent = '';
         return;
       }
-      selectModule('all');
       let hits = 0;
+      let firstHitWrap = null;
       items.forEach(el => {
         const match = el.textContent.toLowerCase().includes(q);
         el.style.opacity = match ? '1' : '0.24';
         el.style.outline = match ? '2px solid #2563EB' : 'none';
-        if (match) hits++;
+        if (match) {
+          hits++;
+          if (!firstHitWrap) {
+            const w = el.closest('.module-wrap');
+            if (w) firstHitWrap = w.dataset.module;
+          }
+        }
       });
+      const activeWrapEl = document.getElementById(activeModule);
+      const activeHasHit = activeWrapEl && Array.from(activeWrapEl.querySelectorAll('.card, .quick-col, .nuclei-col, .step-card, .formula-pill')).some(el => el.textContent.toLowerCase().includes(q));
+      if (!activeHasHit && firstHitWrap) {
+        selectModule(firstHitWrap);
+      }
       searchStatus.textContent = hits + ' matches';
     });
   
     // Quick-Jump Lecture Index (L01–L42)
     function jumpToLecture(modId, secId, cardHint) {
-      const targetWrap = document.getElementById(modId);
-      if (targetWrap && targetWrap.classList.contains('hidden')) {
-        selectModule('all');
+      if (modId) {
+        selectModule(modId);
       }
 
       document.querySelectorAll('.section.jump-highlight').forEach(el => el.classList.remove('jump-highlight'));

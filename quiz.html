@@ -997,6 +997,71 @@
       margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-strong);
     }
 
+  
+    /* ==================== KEYBOARD CONTROLS & SELECTION UI ==================== */
+    .opt-btn.is-selected {
+      border-color: var(--accent-primary) !important;
+      background: var(--accent-soft) !important;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.22);
+    }
+    body.dark-blue-mode .opt-btn.is-selected {
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28);
+    }
+    .opt-btn.is-selected .opt-letter {
+      background: linear-gradient(135deg, #1D4ED8, #0284C7);
+      color: #FFFFFF;
+    }
+    .opt-key-hint {
+      margin-left: auto; flex-shrink: 0;
+      font-size: 0.72rem; font-weight: 800;
+      padding: 2px 7px; border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-soft); color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .opt-btn.is-selected .opt-key-hint {
+      background: var(--accent-primary); color: #FFFFFF; border-color: var(--accent-primary);
+    }
+    body.dark-blue-mode .opt-btn.is-selected .opt-key-hint {
+      color: #07142B;
+    }
+    .submit-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 14px;
+    }
+    .btn-submit-q {
+      background: linear-gradient(135deg, #1D4ED8, #0284C7);
+      color: #FFFFFF; border: none; padding: 10px 22px; border-radius: 10px;
+      font-size: 0.9rem; font-weight: 850; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(29, 78, 216, 0.28); transition: all 0.18s ease;
+    }
+    .btn-submit-q:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-submit-q:disabled {
+      opacity: 0.48; cursor: not-allowed; box-shadow: none; transform: none;
+    }
+    .kbd-hint-bar {
+      margin-top: 14px; padding: 10px 14px; border-radius: 12px;
+      background: var(--surface-bg); border: 1px dashed var(--border-strong);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+      font-size: 0.78rem; color: var(--text-muted); font-weight: 650;
+    }
+    .kbd-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .kbd-key {
+      display: inline-block; padding: 2px 6px; border-radius: 5px;
+      background: var(--surface-soft); border: 1px solid var(--border-strong);
+      color: var(--text-heading); font-size: 0.72rem; font-weight: 850;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      box-shadow: 0 1px 0 var(--border-strong);
+    }
+    @keyframes shakeHint {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .shake-hint { animation: shakeHint 0.25s ease-in-out 2; }
+
   </style>
 </head>
 <body>
@@ -1270,6 +1335,7 @@
     let activeFilter = 'all';
     let activePool = [];
     let activeIndex = 0;
+    let pendingChoice = null;
 
     // Results screen state
     let resultsFilter = 'all';
@@ -1310,6 +1376,7 @@
         activeFilter = s.filter || 'all';
         activePool = restoredPool;
         activeIndex = Math.max(0, Math.min(restoredPool.length - 1, s.index || 0));
+        pendingChoice = null;
         document.getElementById('quizHome').classList.add('hidden');
         document.getElementById('quizResults').classList.add('hidden');
         document.getElementById('quizRunner').classList.remove('hidden');
@@ -1421,6 +1488,7 @@
 
       const firstUnans = activePool.findIndex(q => progress[q.i] === undefined);
       activeIndex = (!doShuffle && activeFilter === 'all' && firstUnans >= 0) ? firstUnans : 0;
+      pendingChoice = null;
 
       document.getElementById('quizHome').classList.add('hidden');
       document.getElementById('quizResults').classList.add('hidden');
@@ -1459,6 +1527,7 @@
           activeFilter = next;
           activePool = nextPool;
           activeIndex = 0;
+          pendingChoice = null;
           updateFilterBtnLabel();
           saveSession();
           renderCurrentQuestion();
@@ -1474,6 +1543,7 @@
         [activePool[i], activePool[j]] = [activePool[j], activePool[i]];
       }
       activeIndex = 0;
+      pendingChoice = null;
       saveSession();
       renderCurrentQuestion();
     }
@@ -1513,18 +1583,35 @@
       nextBtn.disabled = false;
       nextBtn.textContent = isLastQ ? '🏁 Finish & Show Results' : 'Next Question →';
 
+      if (isAnswered) pendingChoice = null;
+
       let optsHtml = q.o.map((optText, idx) => {
         let cls = 'opt-btn';
         if (isAnswered) {
           if (idx === q.a) cls += ' is-correct';
           else if (idx === picked) cls += ' is-wrong';
+        } else if (pendingChoice === idx) {
+          cls += ' is-selected';
         }
         return `
-          <button class="${cls}" type="button" ${isAnswered ? 'disabled' : ''} onclick="answerQuestion(${idx})">
+          <button class="${cls}" type="button" ${isAnswered ? 'disabled' : ''} onclick="selectOption(${idx})">
             <span class="opt-letter">${letters[idx]}</span>
-            <span>${escapeHtml(optText)}</span>
+            <span style="flex:1;">${escapeHtml(optText)}</span>
+            <span class="opt-key-hint" title="Press ${idx + 1} on keyboard">${idx + 1}</span>
           </button>`;
       }).join('');
+
+      let submitBarHtml = '';
+      if (!isAnswered) {
+        const selLabel = pendingChoice !== null ? `Selected: ${letters[pendingChoice]} (Key ${pendingChoice + 1}) — Press Enter to Submit` : 'Pick an option (Keys 1–4 or click), then press Enter to Submit';
+        submitBarHtml = `
+          <div class="submit-bar">
+            <span id="submitHintText" style="font-size:0.83rem; font-weight:700; color:var(--text-muted);">${selLabel}</span>
+            <button class="btn-submit-q" id="submitChoiceBtn" type="button" ${pendingChoice === null ? 'disabled' : ''} onclick="submitSelectedOption()">
+              Submit Answer ↵
+            </button>
+          </div>`;
+      }
 
       let expHtml = '';
       if (isAnswered) {
@@ -1577,14 +1664,50 @@
           </div>
           <div class="q-stem">${activeIndex + 1}. ${escapeHtml(q.q)}</div>
           <div class="opts-list">${optsHtml}</div>
+          ${submitBarHtml}
           ${expHtml}
           ${doneBannerHtml}
+          <div class="kbd-hint-bar" aria-label="Keyboard shortcuts">
+            <span class="kbd-pill"><span class="kbd-key">1</span><span class="kbd-key">2</span><span class="kbd-key">3</span><span class="kbd-key">4</span> Select A–D</span>
+            <span class="kbd-pill"><span class="kbd-key">Enter</span> Submit</span>
+            <span class="kbd-pill"><span class="kbd-key">Space</span> Next Q</span>
+            <span class="kbd-pill"><span class="kbd-key">←</span><span class="kbd-key">→</span> Back / Forward</span>
+            <span class="kbd-pill"><span class="kbd-key">F</span> Flag</span>
+          </div>
         </div>`;
+
+      // Prevent previously clicked buttons from hijacking Space/Enter
+      if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+        document.activeElement.blur();
+      }
+    }
+
+    function selectOption(chosenIdx) {
+      const q = activePool[activeIndex];
+      if (!q || progress[q.i] !== undefined) return;
+      pendingChoice = chosenIdx;
+      renderCurrentQuestion();
+    }
+
+    function submitSelectedOption() {
+      const q = activePool[activeIndex];
+      if (!q || progress[q.i] !== undefined) return;
+      if (pendingChoice === null) {
+        const hint = document.getElementById('submitHintText');
+        if (hint) {
+          hint.classList.remove('shake-hint');
+          void hint.offsetWidth;
+          hint.classList.add('shake-hint');
+        }
+        return;
+      }
+      answerQuestion(pendingChoice);
     }
 
     function answerQuestion(chosenIdx) {
       const q = activePool[activeIndex];
       progress[q.i] = chosenIdx;
+      pendingChoice = null;
       saveProgress();
       saveSession();
       renderCurrentQuestion();
@@ -1593,15 +1716,87 @@
     function retryThisQuestion() {
       const q = activePool[activeIndex];
       delete progress[q.i];
+      pendingChoice = null;
       saveProgress();
       renderCurrentQuestion();
     }
 
     function stepQuestion(delta) {
-      activeIndex = Math.max(0, Math.min(activePool.length - 1, activeIndex + delta));
+      const nextIdx = Math.max(0, Math.min(activePool.length - 1, activeIndex + delta));
+      if (nextIdx === activeIndex) return;
+      activeIndex = nextIdx;
+      pendingChoice = null;
       saveSession();
       renderCurrentQuestion();
     }
+
+    // ==================== KEYBOARD SHORTCUTS FOR QUIZ RUNNER ====================
+    document.addEventListener('keydown', function (e) {
+      // Ignore if modifier keys are held (e.g., Cmd+R, Ctrl+F)
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const runnerEl = document.getElementById('quizRunner');
+      const isRunnerVisible = runnerEl && !runnerEl.classList.contains('hidden');
+      if (!isRunnerVisible || !activePool.length) return;
+
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (e.target.id === 'qJumpNum' && e.key === 'Enter') {
+          e.preventDefault();
+          jumpToQuestionNumber();
+          e.target.blur();
+        }
+        return;
+      }
+
+      const q = activePool[activeIndex];
+      const isAnswered = q && progress[q.i] !== undefined;
+
+      // 1, 2, 3, 4 -> Pick option A, B, C, D
+      if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        if (!isAnswered) {
+          e.preventDefault();
+          selectOption(parseInt(e.key, 10) - 1);
+        }
+        return;
+      }
+
+      // Enter -> Submit selected choice
+      if (e.key === 'Enter') {
+        if (!isAnswered) {
+          e.preventDefault();
+          submitSelectedOption();
+        }
+        return;
+      }
+
+      // Space -> Go to next question (or Finish & Show Results on last Q)
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        handleNextOrFinish();
+        return;
+      }
+
+      // Left / Right Arrow -> Previous / Next question
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepQuestion(-1);
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepQuestion(1);
+        return;
+      }
+
+      // F -> Toggle Flag on current question
+      if (e.key === 'f' || e.key === 'F') {
+        if (q) {
+          e.preventDefault();
+          toggleFlag(q.i, false);
+        }
+      }
+    });
 
     function handleNextOrFinish() {
       if (activeIndex >= activePool.length - 1) {
@@ -1616,6 +1811,7 @@
         const idx = (activeIndex + offset) % activePool.length;
         if (progress[activePool[idx].i] === undefined) {
           activeIndex = idx;
+          pendingChoice = null;
           saveSession();
           renderCurrentQuestion();
           return;
@@ -1630,6 +1826,7 @@
       const n = parseInt(document.getElementById('qJumpNum').value, 10);
       if (!isNaN(n) && n >= 1 && n <= activePool.length) {
         activeIndex = n - 1;
+        pendingChoice = null;
         saveSession();
         renderCurrentQuestion();
       }
@@ -1679,6 +1876,7 @@
 
     function jumpToQuestionFromResults(poolIdx) {
       activeIndex = poolIdx;
+      pendingChoice = null;
       saveSession();
       backToRunnerFromResults();
     }
@@ -1697,6 +1895,7 @@
       activeFilter = mode;
       activePool = filtered;
       activeIndex = 0;
+      pendingChoice = null;
       updateFilterBtnLabel();
       saveSession();
       backToRunnerFromResults();
@@ -1707,6 +1906,7 @@
       for (const q of activePool) delete progress[q.i];
       saveProgress();
       activeIndex = 0;
+      pendingChoice = null;
       saveSession();
       backToRunnerFromResults();
     }
@@ -1838,6 +2038,7 @@
       for (const q of activePool) delete progress[q.i];
       saveProgress();
       activeIndex = 0;
+      pendingChoice = null;
       saveSession();
       renderCurrentQuestion();
     }
